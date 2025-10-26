@@ -3,15 +3,43 @@ services:
     build: .
     ports:
       - "8000:8000"
-    command: python /code/manage.py runserver 0.0.0.0:8000
+    environment:
+      - PYTHONPATH=/code/dogapiproject
+      - POSTGRES_DB=dogapi
+      - POSTGRES_USER=doguser
+      - POSTGRES_PASSWORD=dogpass
+      - POSTGRES_HOST=db
+      - POSTGRES_PORT=5432
+    working_dir: /code/dogapiproject
+    command: >
+      sh -c "
+        # Install nc (netcat) if not present
+        if ! command -v nc &> /dev/null; then
+          apt-get update && apt-get install -y netcat-openbsd
+        fi
+
+        until nc -z $POSTGRES_HOST $POSTGRES_PORT; do
+          echo 'Waiting for PostgreSQL...'
+          sleep 1
+        done;
+        echo 'PostgreSQL started'
+
+        python /code/dogapiproject/manage.py makemigrations
+        python /code/dogapiproject/manage.py migrate
+        python /code/dogapiproject/manage.py runserver 0.0.0.0:8000
     volumes:
       - .:/code
+
+    depends_on:
+      - db
   db:
     image: postgres:14-alpine3.21
     volumes:
       - postgres_data:/var/lib/postgresql/data
     environment:
-      - "POSTGRES_HOST_AUTH_METHOD=trust"
+      - POSTGRES_DB=dogapi
+      - POSTGRES_USER=doguser
+      - POSTGRES_PASSWORD=dogpass
 
 
 volumes:
